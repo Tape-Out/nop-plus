@@ -7,4 +7,4 @@ jobs:
       contents: write
     with:
       # htest/smoke.sh 用它汇编冒烟程序
-      apt: binutils-loongarch64-linux-gnu
+      apt: binutils-loongarch64-linux-gnu openjdk-17-jdk-headless
