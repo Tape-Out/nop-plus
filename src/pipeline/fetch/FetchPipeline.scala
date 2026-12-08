@@ -25,6 +25,7 @@ class FetchSignals(config: MyCPUConfig) {
   // ADDR
   object DIRECT_TRANSLATE_RESULT extends Stageable(Flow(TranslateResultBundle()))
   object TLB_TRANSLATE_RESULT extends Stageable(Flow(TranslateResultBundle()))
+  object TLB_ENTRY_HITS extends Stageable(Vec(Bool(), config.tlbConfig.numEntries))
   object TRANSLATE_SAVED_CSR extends Stageable(TranslateCSRBundle())
 
   // BTB & BPU & RAS

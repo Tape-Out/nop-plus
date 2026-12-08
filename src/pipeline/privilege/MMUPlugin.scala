@@ -239,6 +239,10 @@ class MMUPlugin(config: MyCPUConfig) extends Plugin[MyCPUCore] {
     val PPN1 = RegInit(B(0x0, 20 bits))
   }
   val TLBTable = Vec(TLBEntry(), tlbConfig.numEntries)
+  val regAsidMatch = Vec(RegInit(False), tlbConfig.numEntries)
+  for (i <- 0 until tlbConfig.numEntries) {
+    regAsidMatch(i) := TLBTable(i).E && (TLBTable(i).G || TLBTable(i).ASID === ASID_ASID)
+  }
   // TODO: [NOP] Remove debug signals
   val DebugTLBTableVPPN = out Vec (Bits(33 bits), tlbConfig.numEntries)
   for (i <- 0 until tlbConfig.numEntries) {
@@ -251,14 +255,7 @@ class MMUPlugin(config: MyCPUConfig) extends Plugin[MyCPUCore] {
   })
   // TODO: [NOP] Remove debug signals
 
-  def tlbTranslate(virtAddr: UInt, memOperation: NOP.constants.enum.MemOperationType.C) = new Area {
-    val resultValid = True
-    val resultPhysAddr = UInt(32 bits)
-    val resultCached = Bool()
-    val resultExceptionBundle = new TranslateResultExceptionBundle
-
-    val EntryEnabled = TLBTable.map { entry => entry.E }
-    val ASIDMatches = TLBTable.map { entry => entry.G || entry.ASID === ASID_ASID }
+  def tlbLookup(virtAddr: UInt) = {
     val VPPNMatches = Vec(TLBTable.map { entry =>
       Mux(
         entry.PS === 12,
@@ -266,14 +263,21 @@ class MMUPlugin(config: MyCPUConfig) extends Plugin[MyCPUCore] {
         entry.VPPN(18 downto 9) === virtAddr(31 downto 22).asBits
       )
     })
-
-    val EntryHits = Seq.fill(tlbConfig.numEntries)(Bool())
+    val EntryHits = Vec(Bool(), tlbConfig.numEntries)
     for (i <- 0 until tlbConfig.numEntries) {
-      EntryHits(i) := EntryEnabled(i) && ASIDMatches(i) && VPPNMatches(i)
+      EntryHits(i) := regAsidMatch(i) && VPPNMatches(i)
     }
+    EntryHits
+  }
+
+  def tlbSelect(virtAddr: UInt, memOperation: NOP.constants.enum.MemOperationType.C, EntryHits: Vec[Bool]) = new Area {
+    val resultValid = True
+    val resultPhysAddr = UInt(32 bits)
+    val resultCached = Bool()
+    val resultExceptionBundle = new TranslateResultExceptionBundle
 
     val TLBHit = EntryHits.orR
-    val TLBHitEntry = MuxOH(Vec(EntryHits), TLBTable)
+    val TLBHitEntry = MuxOH(EntryHits, TLBTable)
 
     // Extract entry. Use (virtAddr[TLBHitEntry.PS]) as mux.
     val TLBHitEntry_v = Mux(virtAddr(TLBHitEntry.PS(4 downto 0)), TLBHitEntry.V1, TLBHitEntry.V0)
@@ -321,6 +325,12 @@ class MMUPlugin(config: MyCPUConfig) extends Plugin[MyCPUCore] {
     resultBundle.payload.physAddr := resultPhysAddr
     resultBundle.payload.cached := resultCached
     resultBundle.payload.exception := resultExceptionBundle
+  }
+
+  def tlbTranslate(virtAddr: UInt, memOperation: NOP.constants.enum.MemOperationType.C) = new Area {
+    val hits = tlbLookup(virtAddr)
+    val sel = tlbSelect(virtAddr, memOperation, hits)
+    val resultBundle = sel.resultBundle
   }
 
   def translate(
