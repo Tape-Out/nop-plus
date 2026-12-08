@@ -1,16 +1,16 @@
-name: nop-plus
+name: nopp
 version: 0.1.0
 spec: '0.3'
 kind: ip
 lang: spinal
 identity:
-  slug: nop-plus-tapeout-foreign
+  slug: nopp-xirang-foreign
   display_name: NOP+
   summary: NOP, a five-issue out-of-order LoongArch32 Reduced core in SpinalHDL, as we improved it for the NSCSCC 2026 final, taken as a black box.
   category: processor
   subcategories:
   - loongarch
-  ip_family: nop
+  ip_family: nopp
   integration_profile: []
   maturity: planned
 contract:
